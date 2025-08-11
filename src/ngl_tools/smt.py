@@ -731,6 +731,7 @@ def smt_model_fragility(depth, qt, fs, amax, m, pa=101.325, **kwargs):
     sigmav = Vertical total stress in same units as pa. Numpy array [dtype=float].
     sigmavp = Vertical effective stress in same units as pa. Numpy array [dtype=float].
     Ksat = Saturation factor to multiply probability of triggering. Numpy array[dtype=float].
+    layer_fragility = Return fragility functions for individual layers in addition to profile. Bool. Default = false.
 
     Output:
     pmp = Probability of profile manifestation. Numpy ndarray [dtype=float]
@@ -766,6 +767,7 @@ def smt_model_fragility(depth, qt, fs, amax, m, pa=101.325, **kwargs):
     else:
         Ksat = np.zeros(len(depth))
         Ksat[depth > dGWT] = 1.0
+    layer_fragility = kwargs.get('layer_fragility', False)
     
     # apply inverse-filter algorithm
     qt_inv, fs_inv, Ic_inv = cpt_inverse_filter(qt, depth, fs=fs, sigmav=sigmav, sigmavp=sigmavp, low_pass=True, smooth=True, remove_interface=True)
@@ -804,6 +806,11 @@ def smt_model_fragility(depth, qt, fs, amax, m, pa=101.325, **kwargs):
     pfmt = get_pfmt(ztop, Ic_lay)
     pfm = pft * pfmt[:, np.newaxis, np.newaxis]
     tc = 2.0
-    pmp = 1.0 - np.prod((1.0 - pfmt[:, np.newaxis, np.newaxis] * pfts * pfs[:, np.newaxis, np.newaxis]) ** (t[:, np.newaxis, np.newaxis] / tc), axis=0)
-    return pmp
+    pmp_layer = 1.0 - (1.0 - pfmt[:, np.newaxis, np.newaxis] * pfts * pfs[:, np.newaxis, np.newaxis]) ** (t[:, np.newaxis, np.newaxis] / tc)
+    pmp = 1.0 - np.prod(1.0 - pmp_layer, axis=0)
+
+    if(layer_fragility):
+        return (pmp, pmp_layer)
+    else:
+        return pmp
     
